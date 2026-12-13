@@ -3,11 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1d2b5a">
+  <meta name="theme-color" content="#0f3d5e">
   <meta name="description" content="Pembaca telegram WAM, WAD, dan JOP serta simulasi tukar rangkaian KRL di Stasiun Jakarta Kota.">
   <title>Pembaca JOP & Tukar Rangkaian · JAKK</title>
   <link rel="icon" type="image/png" href="favicon-kai.png">
   <link rel="apple-touch-icon" href="favicon-kai.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -26,15 +29,15 @@
 
   <main class="wrap">
     <nav class="modes" role="tablist" aria-label="Pilih opsi">
-      <button class="mode" role="tab" data-tab="jop" type="button"><span class="mno">1</span><span><b>Pembaca JOP</b><small>WAM / WAD / JOP → ringkasan KA datang &amp; berangkat stasiun</small></span></button>
-      <button class="mode" role="tab" data-tab="tukar" type="button"><span class="mno">2</span><span><b>Simulasi Tukar Rangkaian</b><small>KA datang X → berangkat Y, jam GAPEKA 2026 &amp; jalur VII–XI</small></span></button>
+      <button class="mode" role="tab" data-tab="jop" type="button"><b>Pembaca JOP</b><small>WAM, WAD, JOP</small></button>
+      <button class="mode" role="tab" data-tab="tukar" type="button"><b>Tukar Rangkaian</b><small>Simulasi jalur VII–XI</small></button>
     </nav>
 
     <section class="card input">
       <div class="card-head">
-        <h2><span class="num">1</span> <span id="inTitle">Tempel teks telegram</span></h2>
+        <h2 id="inTitle">Tempel teks telegram</h2>
         <div class="tools">
-          <label class="btn ghost file">Buka file .txt<input type="file" id="file" accept=".txt,text/plain" hidden></label>
+          <label class="btn ghost file">Buka file<input type="file" id="file" accept=".txt,text/plain" hidden></label>
           <button class="btn ghost" id="bContoh" type="button">Isi contoh</button>
           <button class="btn ghost" id="bHapus" type="button">Bersihkan</button>
         </div>
@@ -43,9 +46,9 @@
       <p class="hint">Teks dibaca di perangkat ini saja, tidak dikirim ke mana pun.</p>
     </section>
 
-    <section class="card out" id="out" hidden>
+    <section class="board" id="out" hidden>
       <div class="card-head">
-        <h2><span class="num">2</span> Ringkasan untuk <span id="staLabel">JAKK</span></h2>
+        <h2>Papan <span id="staLabel">JAKK</span></h2>
         <div class="tools">
           <button class="btn primary" id="bSalin" type="button">Salin ringkasan</button>
           <button class="btn ghost" id="bSimpan" type="button">Simpan ke riwayat</button>
@@ -56,10 +59,7 @@
       <div id="tabel"></div>
       <div class="extra" id="extra"></div>
 
-      <details class="wa">
-        <summary>Lihat teks ringkasan (siap kirim WA)</summary>
-        <pre id="waText"></pre>
-      </details>
+      <pre id="waText" hidden></pre>
     </section>
 
     <section class="card empty" id="kosong" hidden>
@@ -74,7 +74,7 @@
       <div id="hist"></div>
     </section>
 
-    <p class="foot">Mengenali tabel perjalanan "KA … Relasi … / Sta Datang Berangkat", daftar KA per tanggal, rangkaian, puncak kecepatan, dan butir perintah yang menyebut stasiun. Selalu cocokkan dengan telegram aslinya.</p>
+    <p class="foot">Selalu cocokkan dengan telegram aslinya.</p>
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

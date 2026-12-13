@@ -3,17 +3,13 @@
 Aplikasi HTML, CSS, dan JS biasa (tanpa server) dengan 2 opsi:
 
 ## 1. Pembaca JOP (WAM / WAD / JOP)
-Tempel teks telegram → ringkasan khusus stasiun (default **JAKK**, bisa diganti di pojok kanan atas):
-- Nomor telegram, tanggal kirim, perihal, dasar (menunjuk), tanggal berlaku, dan tanda "untuk PPKA JAKK".
-- Tabel KA yang **DATANG JAKK / BERANGKAT JAKK / LANGSUNG** beserta jamnya, dikelompokkan per tanggal berjalan.
-- Keterangan dinas (kirim lok / dinas rangkaian), catatan di baris JAKK, rangkaian, puncak kecepatan, dan butir perintah yang menyebut JAKK.
-- Perjalanan lengkap tiap KA bisa dibuka.
+Tempel teks telegram → papan sederhana untuk stasiun (default **JAKK**, bisa diganti di pojok kanan atas):
+**Jam · Nomor KA/KLB · Relasi · DATANG / BERANGKAT JAKK**, urut jam dan dikelompokkan per tanggal berjalan.
+Judul tabel perjalanan "KA …", "KLB …", atau "KLS … Relasi …" semuanya dikenali. Catatan yang tertulis di baris JAKK (mis. perintah PPKA) ikut ditampilkan.
 
 ## 2. Simulasi Tukar Rangkaian (KRL)
-Tempel surat permohonan tukar rangkaian → untuk tiap rangkaian (SF):
-- **KA datang X → KA berangkat Y**, dinasan (L.xx), relasi, nomor rangkaian.
-- Jam **datang & berangkat JAKK dari GAPEKA 2026** (`data-krl.js`), waktu tunggu, dan perbandingan dengan pasangan normal GAPEKA.
-- Pilih **jalur VII, VIII, IX, X, XI** → simulasi pemakaian jalur dan peringatan bila satu jalur dipakai bersamaan.
+Tempel surat permohonan tukar rangkaian → **KA datang X (jam) → KA berangkat Y (jam)**, jam dari GAPEKA 2026 (`data-krl.js`) dan waktu tunggu.
+Pilih **jalur VII, VIII, IX, X, XI** → gambar pemakaian jalur dan peringatan bila satu jalur dipakai bersamaan.
 
 Surat tukar rangkaian yang ditempel di opsi 1 otomatis dipindah ke opsi 2.
 

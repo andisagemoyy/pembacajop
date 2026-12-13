@@ -108,7 +108,7 @@
       const l = lines[i];
       const kc = l.match(/^\s*([A-Z]{2,5})\s*[-–]\s*([A-Z]{2,5})\s*=\s*(\d+)\s*km/i);
       if (kc) { kecTerakhir.push({ dari: kc[1].toUpperCase(), ke: kc[2].toUpperCase(), kmj: +kc[3] }); continue; }
-      const h = l.match(/^\s*KA\s+(\S+)\s*(?:\(([^)]*)\))?\s*Relasi\s+([A-Z]+)\s*[-–]\s*([A-Z]+)/i);
+      const h = l.match(/^\s*(?:KA|KLB|KLS|KAF)\s+(\S+)\s*(?:\(([^)]*)\))?\s*Relasi\s+([A-Z]+)\s*[-–]\s*([A-Z]+)/i);
       if (!h) continue;
       const ka = { id: besar(h[1]), dinas: rapikan(h[2] || ""), dari: h[3].toUpperCase(), ke: h[4].toUpperCase(),
         rute: [], kecepatan: kecTerakhir, ket: "" };
@@ -120,7 +120,7 @@
         if (!r.trim()) { if (ka.rute.length) break; else continue; }
         if (/^\s*=+\s*$/.test(r)) continue;
         const m = r.match(/^\s*([A-Z]{1,5})\s+(\S+)\s+(\S+)\s*(.*)$/i);
-        if (!m || /^\s*(?:KA|Puncak)\b/i.test(r)) break;
+        if (!m || /^\s*(?:KA|KLB|KLS|Puncak)\b/i.test(r) || /^\s*\d+\./.test(r)) break;
         ka.rute.push({ sta: m[1].toUpperCase(), datang: m[2], berangkat: m[3], ket: rapikan(m[4]) });
       }
       i = k - 1;
@@ -177,7 +177,7 @@
       const m = l.match(/^\s*(\d+)\.\s*(.*)$/);
       if (m) { cur = { no: m[1], teks: m[2] }; butirNo.push(cur); continue; }
       if (!l.trim()) { cur = null; continue; }
-      if (cur && !/^\s*[a-z]\./i.test(l) && !/^\s*(KA\s|Sta\s|=)/i.test(l)) cur.teks += " " + l.trim();
+      if (cur && !/^\s*[a-z]\./i.test(l) && !/^\s*(KA\s|KLB\s|Sta\s|=)/i.test(l)) cur.teks += " " + l.trim();
     }
     for (const b of butirNo) {
       if (/^menunjuk|^guna|lintas\s+[a-z]+\/[a-z]+/i.test(b.teks)) continue;
@@ -191,33 +191,33 @@
     return hasil;
   }
 
+  // daftar kejadian di stasiun: satu baris per jam (datang / berangkat / langsung)
+  function daftarJam(h) {
+    const rows = [];
+    for (const k of h.ka) {
+      const base = { tanggal: k.tanggal, id: k.id, relasi: `${k.dari}–${k.ke}` };
+      if (k.jamDatang) rows.push({ ...base, jam: k.jamDatang, gerak: "DATANG" });
+      if (k.jamBerangkat) rows.push({ ...base, jam: k.jamBerangkat, gerak: "BERANGKAT" });
+      if (k.gerak === "LANGSUNG") rows.push({ ...base, jam: k.jamLewat || "", gerak: "LANGSUNG" });
+      if (!k.jamDatang && !k.jamBerangkat && k.gerak !== "LANGSUNG") rows.push({ ...base, jam: "", gerak: k.gerak || "" });
+    }
+    const it = (t) => { const i = h.berlaku.indexOf(t); return i < 0 ? 99 : i; };
+    return rows.sort((a, b) => it(a.tanggal) - it(b.tanggal) || (a.jam || "99").localeCompare(b.jam || "99"));
+  }
+
   function teksRingkas(h) {
-    const out = [];
-    out.push(`*RINGKASAN ${h.jenis}${h.nomor ? " " + h.nomor : ""} UNTUK ${h.stasiun}*`);
-    if (h.tglKirim) out.push(`Dikirim: ${h.tglKirim}${h.jamKirim ? " " + h.jamKirim : ""}`);
-    if (h.perihal) out.push(`Perihal: ${h.perihal[0].toUpperCase()}${h.perihal.slice(1)}`);
-    if (h.berlaku.length) out.push(`Berlaku: ${h.berlaku.join("; ")}`);
-    out.push("");
-    if (h.ka.length) {
-      let tgl = null, no = 0;
-      const banyakTgl = new Set(h.ka.map((k) => k.tanggal)).size > 1;
-      h.ka.forEach((k) => {
-        if (banyakTgl && k.tanggal !== tgl) { if (tgl !== null) out.push(""); tgl = k.tanggal; out.push(`*${tgl || "Tanggal tidak tercantum"}*`); }
-        const i = no++;
-        const j = [k.jamDatang && `DATANG ${h.stasiun} ${k.jamDatang}`, k.jamBerangkat && `BERANGKAT ${h.stasiun} ${k.jamBerangkat}`].filter(Boolean).join(" / ")
-          || (k.gerak === "LANGSUNG" ? `LANGSUNG ${h.stasiun}${k.jamLewat ? " " + k.jamLewat : ""}` : "jam tidak tercantum");
-        const d = [k.dinas, k.ket].filter(Boolean).join(" · ");
-        out.push(`${i + 1}. ${k.id} ${k.dari}–${k.ke}: *${j}*`);
-        if (d) out.push(`   ${d}`);
-      });
-    } else out.push(`Tidak ada KA yang datang/berangkat ${h.stasiun} di telegram ini.`);
-    if (h.rangkaian) { out.push(""); out.push(`Rangkaian: ${h.rangkaian}`); }
-    if (h.catatan.length) { out.push(""); out.push(`Catatan ${h.stasiun}:`); h.catatan.forEach((c) => out.push(`- ${c}`)); }
-    if (h.kecepatan.length) out.push(`Puncak kecepatan: ${h.kecepatan.join(", ")}`);
+    const out = [`*${h.jenis}${h.nomor ? " " + h.nomor : ""} — ${h.stasiun}*`];
+    const rows = daftarJam(h);
+    if (!rows.length) { out.push(`Tidak ada KA datang/berangkat ${h.stasiun}.`); return out.join("\n"); }
+    let tgl = null;
+    for (const r of rows) {
+      if (r.tanggal !== tgl) { tgl = r.tanggal; out.push(""); if (tgl) out.push(`*${tgl}*`); }
+      out.push(`${r.jam || "--:--"}  ${r.gerak} ${h.stasiun}  ${r.id}  ${r.relasi}`);
+    }
     return out.join("\n");
   }
 
-  const api = { bacaTelegram, teksRingkas };
+  const api = { bacaTelegram, teksRingkas, daftarJam };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.WAMParser = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -299,7 +299,7 @@
       const a = pakai[i], b = pakai[j];
       if (a.jalur !== b.jalur) continue;
       const a0 = menit(a.jamDatang), a1 = a0 + a.tunggu, b0 = menit(b.jamDatang), b1 = b0 + b.tunggu;
-      if (a0 < b1 && b0 < a1) masalah.push(`Jalur ${a.jalur} dipakai bersamaan oleh ${a.sf || "KA " + a.kaDatang} (${a.jamDatang}–${a.jamBerangkat}) dan ${b.sf || "KA " + b.kaDatang} (${b.jamDatang}–${b.jamBerangkat}).`);
+      if (a0 < b1 && b0 < a1) masalah.push(`Jalur ${a.jalur} dipakai bersamaan: KA ${a.kaDatang}›${a.kaBerangkat} (${a.jamDatang}–${a.jamBerangkat}) dan KA ${b.kaDatang}›${b.kaBerangkat} (${b.jamDatang}–${b.jamBerangkat}).`);
     }
     for (const t of hasil.tukar) if (t.tunggu !== null && t.tunggu < 0)
       masalah.push(`KA ${t.kaBerangkat} (${t.jamBerangkat}) dijadwalkan berangkat sebelum KA ${t.kaDatang} datang (${t.jamDatang}).`);
@@ -307,18 +307,11 @@
   }
 
   function teksTukar(h, sta) {
-    const out = [`*TUKAR RANGKAIAN ${sta}*${h.tanggal ? " — " + h.tanggal : ""}`];
-    const info = [h.waktu && `Waktu: ${h.waktu}`, h.keperluan && `Keperluan: ${h.keperluan}`].filter(Boolean).join(" · ");
-    if (info) out.push(info);
+    const out = [`*TUKAR RANGKAIAN ${sta}*`];
+    if (h.tanggal) out.push(h.tanggal);
     out.push("");
-    h.tukar.forEach((t, i) => {
-      out.push(`${i + 1}. ${t.sf || "Rangkaian"}${t.relasi ? " · " + t.relasi : ""}`);
-      if (t.rangkaian) out.push(`   ${t.rangkaian}`);
-      const dat = `DATANG KA ${t.kaDatang}${t.dinasDatang ? " (" + t.dinasDatang + ")" : ""}${t.jamDatang ? " " + t.jamDatang : ""}`;
-      const ber = `BERANGKAT KA ${t.kaBerangkat}${t.dinasBerangkat ? " (" + t.dinasBerangkat + ")" : ""}${t.jamBerangkat ? " " + t.jamBerangkat : ""}`;
-      out.push(`   *${dat} → ${ber}*`);
-      const ex = [t.tunggu !== null && `tunggu ${t.tunggu}'`, t.jalur && `Jalur ${t.jalur}`].filter(Boolean).join(" · ");
-      if (ex) out.push(`   ${ex}`);
+    h.tukar.forEach((t) => {
+      out.push(`${t.jamDatang || "--:--"} DATANG KA ${t.kaDatang} → ${t.jamBerangkat || "--:--"} BERANGKAT KA ${t.kaBerangkat}${t.jalur ? " · Jalur " + t.jalur : ""}`);
     });
     const m = cekJalur(h);
     if (m.length) { out.push(""); m.forEach((x) => out.push(`⚠ ${x}`)); }
@@ -392,50 +385,34 @@
   function kosong(msg) { $("out").hidden = true; $("kosong").hidden = false; $("kosongMsg").textContent = msg; }
 
   const m = (label, isi, wide) => isi ? `<div class="m${wide ? " wide" : ""}"><b>${label}</b><span>${isi}</span></div>` : "";
+  // jam ditulis per digit seperti papan informasi stasiun
+  const tiles = (j) => `<span class="tiles" aria-label="${esc(j)}">${[...String(j)].map((c) => c === ":" ? '<b class="colon">:</b>' : `<b>${esc(c)}</b>`).join("")}</span>`;
   function jamHtml(kind, j, label) {
     if (!j) return "";
-    return `<span class="jam ${kind}"><small>${esc(label)}</small>${esc(j)}</span>`;
+    return `<span class="jam ${kind}"><small>${esc(label)}</small>${tiles(j)}</span>`;
   }
 
-  // ---------- telegram WAM / WAD / JOP ----------
+  // ---------- telegram WAM / WAD / JOP (tampilan sederhana) ----------
   function renderTelegram() {
     const h = hasil, S = h.stasiun;
-    $("meta").innerHTML =
-      m("Telegram", `${esc(h.jenis)}${h.nomor ? " " + esc(h.nomor) : ""}${h.ditujukan ? ` <span class="badge-tuju">untuk PPKA ${esc(S)}</span>` : ""}`) +
-      m("Dikirim", esc([h.tglKirim, h.jamKirim].filter(Boolean).join(" · ")) + (h.asal ? ` <small>(${esc(h.asal)})</small>` : "")) +
-      m("Berlaku", h.berlaku.map((b) => `<span class="chip">${esc(b)}</span>`).join("")) +
-      m("Perihal", esc(h.perihal), true) +
-      m("Menunjuk", h.rujukan.map(esc).join("<br>"), true);
-
+    const rows = P.daftarJam(h);
+    $("meta").innerHTML = `<p class="line"><b>${esc(h.jenis)}${h.nomor ? " " + esc(h.nomor) : ""}</b>${h.tglKirim ? ` · dikirim ${esc(h.tglKirim)}${h.jamKirim ? " " + esc(h.jamKirim) : ""}` : ""}</p>`;
     let html = "", tgl = null;
-    const grup = new Set(h.ka.map((k) => k.tanggal)).size > 1;
-    const kepala = `<div class="scroll"><table class="main"><thead><tr><th>KA</th><th>RELASI</th><th>${esc(S)}</th><th>DINAS / CATATAN</th></tr></thead><tbody>`;
-    h.ka.forEach((k, i) => {
-      if (i === 0 || (grup && k.tanggal !== tgl)) {
-        if (i) html += "</tbody></table></div>";
-        tgl = k.tanggal;
-        if (grup || tgl) html += `<h3 class="tgl">${esc(tgl || "Tanggal tidak tercantum")}</h3>`;
-        html += kepala;
+    rows.forEach((r, i) => {
+      if (i === 0 || r.tanggal !== tgl) {
+        if (i) html += "</tbody></table>";
+        tgl = r.tanggal;
+        html += `<h3 class="tgl">${esc(tgl || "Tanggal tidak tercantum")}</h3><table class="simple"><thead><tr><th>Jam</th><th>Nomor KA / KLB</th><th>Relasi</th><th>Keterangan</th></tr></thead><tbody>`;
       }
-      const jam = jamHtml("dat", k.jamDatang, "DATANG " + S) + (k.jamDatang && k.jamBerangkat ? " " : "") +
-        jamHtml("ber", k.jamBerangkat, "BERANGKAT " + S) + (k.gerak === "LANGSUNG" ? jamHtml("ls", k.jamLewat || "LS", "LANGSUNG " + S) : "") ||
-        '<span class="jam none">jam tidak tercantum</span>';
-      const rute = k.rute.length ? `<details class="rute"><summary>Lihat perjalanan lengkap</summary><table><thead><tr><th>STA</th><th>DATANG</th><th>BERANGKAT</th><th>KET</th></tr></thead><tbody>${
-        k.rute.map((r) => `<tr class="${r.sta === S ? "here" : ""}"><td>${esc(r.sta)}</td><td>${esc(r.datang)}</td><td>${esc(r.berangkat)}</td><td>${esc(r.ket)}</td></tr>`).join("")}</tbody></table></details>` : "";
-      const note = k.catatan.map((c) => `<div class="note">${esc(c)}</div>`).join("");
-      html += `<tr><td class="ka">${esc(k.id)}</td><td class="rel">${esc(k.dari)} → ${esc(k.ke)}</td><td class="jamcell">${jam}</td>` +
-        `<td class="ket"><span class="d">${esc(k.dinas || "")}</span>${esc(k.ket || "")}${note}${rute}</td></tr>`;
+      const kelas = r.gerak === "DATANG" ? "dat" : r.gerak === "BERANGKAT" ? "ber" : "ls";
+      html += `<tr><td class="j">${tiles(r.jam || "--:--")}</td><td class="n">${esc(r.id)}<span class="rm">${esc(r.relasi).replace("–", " › ")}</span></td><td class="r">${esc(r.relasi).replace("–", " <i>›</i> ")}</td><td><span class="g ${kelas}"><span class="lamp"></span>${esc(r.gerak)} ${esc(S)}</span></td></tr>`;
     });
-    if (h.ka.length) html += "</tbody></table></div>";
-    else html = `<p class="hint">Tidak ada tabel perjalanan KA yang melewati ${esc(S)}.</p>`;
+    if (rows.length) html += "</tbody></table>";
+    else html = `<p class="hint">Tidak ada KA yang datang atau berangkat ${esc(S)}.</p>`;
     $("tabel").innerHTML = html;
-
-    const catatanUmum = h.catatan.filter((c) => !h.ka.some((k) => c.startsWith(k.id + ":")));
-    $("extra").innerHTML =
-      (h.rangkaian ? `<div class="box"><h3>Rangkaian</h3>${esc(h.rangkaian)}</div>` : "") +
-      (catatanUmum.length ? `<div class="box warn"><h3>Perintah yang menyebut ${esc(S)}</h3><ul>${catatanUmum.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>` : "") +
-      (h.kecepatan.length ? `<div class="box"><h3>Puncak kecepatan</h3>${h.kecepatan.map(esc).join(" · ")}</div>` : "") +
-      (h.penanda ? `<div class="box"><h3>Penanda tangan</h3>${esc(h.penanda)}</div>` : "");
+    // hanya catatan yang tertulis di baris stasiun pada tabel perjalanan (mis. perintah PPKA)
+    const notes = h.ka.flatMap((k) => k.catatan.filter((c) => c !== "Jam tidak tercantum di telegram").map((c) => `${k.id}: ${c}`));
+    $("extra").innerHTML = notes.length ? `<div class="box warn"><h3>Catatan ${esc(S)}</h3><ul>${notes.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>` : "";
     teksWA = P.teksRingkas(h);
     $("waText").textContent = teksWA;
   }
@@ -443,21 +420,16 @@
   // ---------- tukar rangkaian ----------
   function renderTukar() {
     const h = hasil, S = sta();
-    $("meta").innerHTML =
-      m("Surat", "TUKAR RANGKAIAN") + m("Hari / tanggal", esc(h.tanggal)) + m("Waktu", esc(h.waktu)) + m("Keperluan", esc(h.keperluan));
+    $("meta").innerHTML = `<p class="line"><b>TUKAR RANGKAIAN</b>${h.tanggal ? " · " + esc(h.tanggal) : ""}</p>`;
     const pil = (i, v) => `<select class="jalur" data-i="${i}" aria-label="Jalur"><option value="">Pilih jalur</option>${T.ROMAWI.map((r) => `<option${r === v ? " selected" : ""}>${r}</option>`).join("")}</select>`;
-    let html = `<div class="scroll"><table class="main tukar"><thead><tr><th>RANGKAIAN</th><th>DATANG ${esc(S)}</th><th></th><th>BERANGKAT ${esc(S)}</th><th>JALUR</th></tr></thead><tbody>`;
+    let html = `<div class="scroll"><table class="main tukar"><thead><tr><th>Datang ${esc(S)}</th><th></th><th>Berangkat ${esc(S)}</th><th>Jalur</th></tr></thead><tbody>`;
     h.tukar.forEach((t, i) => {
-      const normal = [t.normalLanjut && t.normalLanjut !== t.kaBerangkat ? `Normal GAPEKA: KA ${t.kaDatang} lanjut ${t.normalLanjut}` : "",
-        t.normalDari && t.normalDari !== t.kaDatang ? `KA ${t.kaBerangkat} normalnya dari ${t.normalDari}` : ""].filter(Boolean).join(" · ");
-      const tunggu = t.tunggu === null ? "" : t.tunggu < 0 ? `<span class="tunggu bad">berangkat sebelum datang!</span>` : `<span class="tunggu">tunggu ${t.tunggu}'</span>`;
+      const tunggu = t.tunggu === null ? "" : t.tunggu < 0 ? `<span class="tunggu bad">berangkat sebelum datang!</span>` : `<span class="tunggu">${t.tunggu} menit</span>`;
       html += `<tr>
-        <td class="ka"><span class="sf">${esc(t.sf || "Rangkaian " + (i + 1))}</span>${t.relasi ? `<small class="rel2">${esc(t.relasi)}</small>` : ""}<small class="kl">${esc(t.rangkaian)}</small></td>
-        <td class="jamcell"><b class="kano">KA ${esc(t.kaDatang)}${t.dinasDatang ? ` <small>${esc(t.dinasDatang)}</small>` : ""}</b>${jamHtml("dat", t.jamDatang, "DATANG") || '<span class="jam none">jam tidak ada di data</span>'}</td>
-        <td class="arrow">→${tunggu}</td>
-        <td class="jamcell"><b class="kano">KA ${esc(t.kaBerangkat)}${t.dinasBerangkat ? ` <small>${esc(t.dinasBerangkat)}</small>` : ""}</b>${jamHtml("ber", t.jamBerangkat, "BERANGKAT") || '<span class="jam none">jam tidak ada di data</span>'}</td>
-        <td>${pil(i, t.jalur)}</td></tr>` +
-        (normal ? `<tr class="sub"><td colspan="5"><div class="note">${esc(normal)}</div></td></tr>` : "");
+        <td class="jamcell"><b class="kano"><small class="lbl dat">Datang</small>KA ${esc(t.kaDatang)}</b>${t.jamDatang ? tiles(t.jamDatang) : '<span class="jam none">jam tidak ada di data</span>'}</td>
+        <td class="arrow">›${tunggu}</td>
+        <td class="jamcell"><b class="kano"><small class="lbl ber">Berangkat</small>KA ${esc(t.kaBerangkat)}</b>${t.jamBerangkat ? tiles(t.jamBerangkat) : '<span class="jam none">jam tidak ada di data</span>'}</td>
+        <td>${pil(i, t.jalur)}</td></tr>`;
     });
     html += "</tbody></table></div>";
     $("tabel").innerHTML = html;
@@ -475,12 +447,12 @@
       const baris = T.ROMAWI.map((r) => {
         const isi = ada.filter((t) => t.jalur === r).map((t) => {
           const a = menit(t.jamDatang) - t0;
-          return `<span class="bar" style="left:${(a / L * 100).toFixed(2)}%;width:${(t.tunggu / L * 100).toFixed(2)}%" title="${esc(`${t.sf} · KA ${t.kaDatang} ${t.jamDatang} → KA ${t.kaBerangkat} ${t.jamBerangkat}`)}">${esc(t.sf || t.kaDatang)}</span>`;
+          return `<span class="bar" style="left:${(a / L * 100).toFixed(2)}%;width:${(t.tunggu / L * 100).toFixed(2)}%" title="${esc(`KA ${t.kaDatang} ${t.jamDatang} → KA ${t.kaBerangkat} ${t.jamBerangkat}`)}">${esc(t.kaDatang + " › " + t.kaBerangkat)}</span>`;
         }).join("");
         return `<div class="lane"><span class="lname">${r}</span><div class="ltrack">${isi}</div></div>`;
       }).join("");
       const jamLabel = (x) => `${String(Math.floor((x % 1440) / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`;
-      sim = `<div class="box sim"><h3>Simulasi jalur ${esc(S)}</h3><div class="axis"><span>${jamLabel(t0)}</span><span>${jamLabel(Math.round((t0 + t1) / 2))}</span><span>${jamLabel(t1)}</span></div>${baris}<p class="hint">Pilih jalur VII–XI di tabel; batang menunjukkan rangkaian berada di jalur dari datang sampai berangkat.</p></div>`;
+      sim = `<div class="box sim"><h3>Pemakaian jalur ${esc(S)}</h3><div class="axis"><span>${jamLabel(t0)}</span><span>${jamLabel(Math.round((t0 + t1) / 2))}</span><span>${jamLabel(t1)}</span></div>${baris}<p class="hint">Batang = rangkaian di jalur, dari datang sampai berangkat.</p></div>`;
     }
     $("extra").innerHTML = sim + (masalah.length ? `<div class="box warn"><h3>Perlu dicek</h3><ul>${masalah.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "");
     teksWA = T.teksTukar(h, S);
@@ -489,7 +461,7 @@
 
   // ---------- riwayat ----------
   function judulHasil() {
-    if (mode === "tukar") return `Tukar rangkaian${hasil.tanggal ? " · " + hasil.tanggal : ""} (${hasil.tukar.map((t) => t.sf || t.kaDatang).join(", ")})`;
+    if (mode === "tukar") return `Tukar rangkaian ${hasil.tukar.map((t) => t.kaDatang + "›" + t.kaBerangkat).join(", ")}${hasil.tanggal ? " · " + hasil.tanggal : ""}`;
     return `${hasil.jenis}${hasil.nomor ? " " + hasil.nomor : ""}${hasil.perihal ? " · " + hasil.perihal : ""}`;
   }
   function simpanRiwayat() {
