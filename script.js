@@ -28,7 +28,7 @@
     };
 
     // ---- jenis telegram ----
-    const jm = raw.match(/=\s*(wam|wad|jop|wak|wap|wao|wa\w{0,2})\s*=/i) || raw.match(/\b(WAM|WAD|JOP)\b/);
+    const jm = raw.match(/=\s*(wam|wad|jop|cta|wak|wap|wao|wa\w{0,2})\s*=/i) || raw.match(/\b(WAM|WAD|JOP)\b/);
     hasil.jenis = jm ? jm[1].toUpperCase() : "TELEGRAM";
 
     // ---- baris kepala: "ka  jakarta1110  po1/244  12/12-'26  0020" ----
@@ -321,6 +321,89 @@
   root.TukarParser = { adalahTukar, bacaTukar, lengkapiJam, cekJalur, teksTukar, ROMAWI };
   if (typeof module !== "undefined" && module.exports) module.exports = root.TukarParser;
 })(typeof globalThis !== "undefined" ? globalThis : this);
+/* ---------- Pengurai telegram PERUBAHAN / PENAMBAHAN SF ----------
+   Pola: "tambahkan X pada ka N (nama) relasi A-B", "tanggal ...", "sf semula ... menjadi ..." */
+(function (root) {
+  "use strict";
+  const rapikan = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  const besar = (s) => rapikan(s).toUpperCase();
+  const judul = (s) => rapikan(s).toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+  const reKA = "ka\\s+([0-9]+[a-z]?(?:\\s*[-/]\\s*[0-9]+[a-z]?)*)\\s*\\(([^)]+)\\)\\s*(?:relasi\\s+([a-z/\\-]+))?";
+
+  function adalahSF(teks) { return /\bsf\s+semula\b/i.test(teks) && /\bmenjadi\b/i.test(teks); }
+
+  function bacaSF(teks) {
+    const lines = String(teks || "").replace(/\r/g, "").split("\n");
+    const out = [];
+    let cur = null, mulai = false;
+    const baru = (warisan) => ({ ka: "", nama: "", relasi: "", tanggal: "", tambah: "", semula: "", menjadi: "", pelaksana: "", catatan: "", ...(warisan || {}) });
+    for (const raw of lines) {
+      const l = raw.trim();
+      if (!l) continue;
+      // butir baru "2.1." atau sub butir "a."
+      const item = l.match(/^\d+\.\d+\.?\s+(.*)$/);
+      if (item) {
+        mulai = true;
+        const k = item[1].match(new RegExp(reKA, "i"));
+        cur = baru(k ? { ka: besar(k[1]).replace(/\s+/g, ""), nama: judul(k[2]), relasi: besar(k[3] || "") } : {});
+        continue;
+      }
+      if (!mulai) continue;
+      if (/^[a-z]\.\s+manager/i.test(l) && cur && (cur.menjadi || cur.tambah)) cur = baru({ ka: cur.ka, nama: cur.nama, relasi: cur.relasi });
+      if (!cur) cur = baru();
+      let m;
+      if ((m = l.match(/manager\s+operasi\s+(daop\s*\d+\s*[a-z]*)/i))) cur.pelaksana = besar(m[1]).replace(/DAOP\s*/, "DAOP ");
+      if ((m = l.match(/\btanggal\s+(\d{1,2}\s+[a-z]+\s+\d{4})/i)) && !/\bno\.|perihal/i.test(l)) cur.tanggal = judul(m[1]);
+      if ((m = l.match(/tambahkan\s+(.+?)(?:\s+pada\s+|$)/i))) cur.tambah = besar(m[1]);
+      if ((m = l.match(new RegExp("pada\\s+" + reKA, "i")))) { cur.ka = besar(m[1]).replace(/\s+/g, ""); cur.nama = judul(m[2]); if (m[3]) cur.relasi = besar(m[3]); }
+      if ((m = l.match(/sesuai\s+(kedatangan\s+.+)$/i))) cur.catatan = rapikan(m[1]);
+      if ((m = l.match(/sf\s+semula\s+(\S+)/i))) cur.semula = besar(m[1]);
+      if ((m = l.match(/(?:^|\s)menjadi\s+(\S+)/i))) {
+        cur.menjadi = besar(m[1]).replace(/-{2,}/g, "-");
+        out.push(cur);
+        cur = baru({ ka: cur.ka, nama: cur.nama, relasi: cur.relasi, tanggal: cur.tanggal, pelaksana: cur.pelaksana });
+      }
+      if (/^\d+\.\s/.test(l)) mulai = false; // butir utama berikutnya (3., 4.) = selesai
+    }
+    return out;
+  }
+
+  // cocokkan dengan jadwal KA jarak jauh JAKK (JADWAL_KAJJ: nomor "R..")
+  function hubungkanStasiun(list, data) {
+    for (const s of list) {
+      s.stasiun = [];
+      if (!data) continue;
+      for (const no of s.ka.split(/[-/]/)) {
+        const r = "R" + no.toUpperCase();
+        for (const d of data.datang || []) if (d.ka === r) s.stasiun.push({ gerak: "DATANG", ka: r, jam: d.jam, lain: d.lanjut ? `lanjut ${d.lanjut}` : "" });
+        for (const b of data.berangkat || []) if (b.ka === r) s.stasiun.push({ gerak: "BERANGKAT", ka: r, jam: b.jam, lain: b.dari ? `dari ${b.dari}` : "" });
+      }
+    }
+    return list;
+  }
+
+  function teksSF(list, kepala, sta) {
+    const out = [`*${kepala} — PERUBAHAN SF*`];
+    const tgl = [...new Set(list.map((s) => s.tanggal).filter(Boolean))];
+    if (tgl.length) out.push(`Tanggal: ${tgl.join(", ")}`);
+    const kait = list.filter((s) => s.stasiun && s.stasiun.length).sort((a, b) => a.stasiun[0].jam.localeCompare(b.stasiun[0].jam)), lain = list.filter((s) => !s.stasiun || !s.stasiun.length);
+    if (kait.length) {
+      out.push("", `*Terkait ${sta}:*`);
+      for (const s of kait) {
+        const j = s.stasiun.map((x) => `${x.jam} ${x.gerak} ${sta} ${x.ka}`).join(" / ");
+        out.push(`• KA ${s.ka} ${s.nama} (${j})`, `  +${s.tambah} → SF ${s.menjadi}`);
+      }
+    }
+    if (lain.length) {
+      out.push("", "Lainnya:");
+      for (const s of lain) out.push(`• KA ${s.ka} ${s.nama} ${s.relasi}: +${s.tambah}`);
+    }
+    return out.join("\n");
+  }
+
+  root.SFParser = { adalahSF, bacaSF, hubungkanStasiun, teksSF };
+  if (typeof module !== "undefined" && module.exports) module.exports = root.SFParser;
+})(typeof globalThis !== "undefined" ? globalThis : this);
 /* ---------- Tampilan aplikasi ---------- */
 (function () {
   "use strict";
@@ -328,7 +411,8 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const KEY_HIST = "pembaca-wam-jakk-riwayat-v1", KEY_STA = "pembaca-wam-jakk-stasiun";
   const KRL = typeof JADWAL_KRL !== "undefined" ? JADWAL_KRL : null;
-  const P = window.WAMParser, T = window.TukarParser;
+  const P = window.WAMParser, T = window.TukarParser, SF = window.SFParser;
+  const KAJJ = typeof JADWAL_KAJJ !== "undefined" ? JADWAL_KAJJ : null;
 
   let hasil = null, mode = "", teksWA = "", jalurPilih = {};
   let tab = "jop";
@@ -376,7 +460,8 @@
     } else {
       mode = "telegram";
       hasil = P.bacaTelegram(teks, sta());
-      if (!hasil.ka.length && !hasil.catatan.length && !hasil.ditujukan)
+      hasil.sf = SF.adalahSF(teks) ? SF.hubungkanStasiun(SF.bacaSF(teks), sta() === "JAKK" ? KAJJ : null) : [];
+      if (!hasil.ka.length && !hasil.catatan.length && !hasil.ditujukan && !hasil.sf.length)
         return kosong(`Tidak ada KA atau perintah yang berhubungan dengan ${sta()} di teks ini.`);
       renderTelegram();
     }
@@ -396,7 +481,8 @@
   function renderTelegram() {
     const h = hasil, S = h.stasiun;
     const rows = P.daftarJam(h);
-    $("meta").innerHTML = `<p class="line"><b>${esc(h.jenis)}${h.nomor ? " " + esc(h.nomor) : ""}</b>${h.tglKirim ? ` · dikirim ${esc(h.tglKirim)}${h.jamKirim ? " " + esc(h.jamKirim) : ""}` : ""}</p>`;
+    const nama = h.nomor && h.nomor.startsWith(h.jenis) ? h.nomor : `${h.jenis}${h.nomor ? " " + h.nomor : ""}`;
+    $("meta").innerHTML = `<p class="line"><b>${esc(nama)}</b>${h.tglKirim ? ` · dikirim ${esc(h.tglKirim)}${h.jamKirim ? " " + esc(h.jamKirim) : ""}` : ""}</p>`;
     let html = "", tgl = null;
     rows.forEach((r, i) => {
       if (i === 0 || r.tanggal !== tgl) {
@@ -408,13 +494,38 @@
       html += `<tr><td class="j">${tiles(r.jam || "--:--", kelas)}</td><td class="n">${esc(r.id)}<span class="rm">${esc(r.relasi).replace("–", " › ")}</span></td><td class="r">${esc(r.relasi).replace("–", " <i>›</i> ")}</td><td><span class="g ${kelas}"><span class="lamp"></span>${esc(r.gerak)} ${esc(S)}</span></td></tr>`;
     });
     if (rows.length) html += "</tbody></table>";
-    else html = `<p class="hint">Tidak ada KA yang datang atau berangkat ${esc(S)}.</p>`;
+    else if (!h.sf.length) html = `<p class="hint">Tidak ada KA yang datang atau berangkat ${esc(S)}.</p>`;
+    if (h.sf.length) html += htmlSF(h.sf, S);
     $("tabel").innerHTML = html;
     // hanya catatan yang tertulis di baris stasiun pada tabel perjalanan (mis. perintah PPKA)
     const notes = h.ka.flatMap((k) => k.catatan.filter((c) => c !== "Jam tidak tercantum di telegram").map((c) => `${k.id}: ${c}`));
     $("extra").innerHTML = notes.length ? `<div class="box warn"><h3>Catatan ${esc(S)}</h3><ul>${notes.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>` : "";
-    teksWA = P.teksRingkas(h);
+    teksWA = h.sf.length && !rows.length ? SF.teksSF(h.sf, nama, S) : P.teksRingkas(h) + (h.sf.length ? "\n\n" + SF.teksSF(h.sf, nama, S) : "");
     $("waText").textContent = teksWA;
+  }
+
+  // perubahan / penambahan SF: yang terkait stasiun di atas, sisanya ringkas di bawah
+  function htmlSF(list, S) {
+    const kait = list.flatMap((s) => (s.stasiun || []).map((x) => ({ s, x }))).sort((a, b) => a.x.jam.localeCompare(b.x.jam));
+    const lain = list.filter((s) => !s.stasiun || !s.stasiun.length);
+    const tgl = [...new Set(list.map((s) => s.tanggal).filter(Boolean))];
+    let html = `<h3 class="tgl">Perubahan SF${tgl.length ? " · " + esc(tgl.join(", ")) : ""}</h3>`;
+    if (kait.length) {
+      html += `<table class="simple sf"><thead><tr><th>Jam</th><th>KA</th><th>Keterangan</th><th>Tambahan</th><th>SF menjadi</th></tr></thead><tbody>`;
+      for (const { s, x } of kait) {
+        const kelas = x.gerak === "DATANG" ? "dat" : "ber";
+        html += `<tr><td class="j">${tiles(x.jam, kelas)}</td><td class="n">${esc(x.ka)}<span class="nm">${esc(s.nama)}</span></td>` +
+          `<td><span class="g ${kelas}"><span class="lamp"></span>${esc(x.gerak)} ${esc(S)}</span></td>` +
+          `<td class="plus">+${esc(s.tambah)}</td><td class="sfb">${esc(s.menjadi)}</td></tr>`;
+      }
+      html += "</tbody></table>";
+    } else html += `<p class="hint">Tidak ada perubahan SF untuk rangkaian yang datang atau berangkat ${esc(S)}.</p>`;
+    if (lain.length) {
+      html += `<details class="lain"><summary>${lain.length} perubahan SF lain (tidak lewat ${esc(S)})</summary><table class="simple mini"><tbody>` +
+        lain.map((s) => `<tr><td class="n">KA ${esc(s.ka)}<span class="nm">${esc(s.nama)}</span></td><td class="r">${esc(s.relasi)}</td><td class="plus">+${esc(s.tambah)}</td></tr>`).join("") +
+        "</tbody></table></details>";
+    }
+    return html;
   }
 
   // ---------- tukar rangkaian ----------
@@ -462,7 +573,8 @@
   // ---------- riwayat ----------
   function judulHasil() {
     if (mode === "tukar") return `Tukar rangkaian ${hasil.tukar.map((t) => t.kaDatang + "›" + t.kaBerangkat).join(", ")}${hasil.tanggal ? " · " + hasil.tanggal : ""}`;
-    return `${hasil.jenis}${hasil.nomor ? " " + hasil.nomor : ""}${hasil.perihal ? " · " + hasil.perihal : ""}`;
+    const nm = hasil.nomor && hasil.nomor.startsWith(hasil.jenis) ? hasil.nomor : `${hasil.jenis}${hasil.nomor ? " " + hasil.nomor : ""}`;
+    return `${nm}${hasil.sf && hasil.sf.length ? " · perubahan SF" : ""}${hasil.perihal ? " · " + hasil.perihal : ""}`;
   }
   function simpanRiwayat() {
     if (!hasil) return;

@@ -264,3 +264,17 @@ table.tukar td:last-child { padding-left: 18px; }
   table.tukar td.jamcell { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
   table.tukar td.jamcell .lbl { width: 70px; margin: 0; flex: none; }
 }
+
+/* ---------- perubahan SF ---------- */
+.nm { display: block; margin-top: 3px; font: 500 14px/1.2 var(--font); color: #9fc0d6; letter-spacing: 0; }
+td.plus { font: 700 18px/1.2 var(--angka); color: var(--kuning); white-space: nowrap; }
+td.sfb { font: 600 16px/1.3 var(--angka); color: #d6e7f2; letter-spacing: .3px; }
+details.lain { margin-top: 14px; }
+details.lain summary { cursor: pointer; color: #9fc0d6; font-size: 14px; }
+table.simple.mini td { padding: 7px 10px; font-size: 15px; }
+table.simple.mini td.n { font-size: 17px; }
+@media (max-width: 640px) {
+  table.simple.sf th:nth-child(3), table.simple.sf td:nth-child(3) { display: none; }
+  table.simple.sf th:nth-child(5), table.simple.sf td.sfb { display: none; }
+}
+@media (max-width: 640px) { td.plus { white-space: normal; overflow-wrap: anywhere; font-size: 16px; } }
