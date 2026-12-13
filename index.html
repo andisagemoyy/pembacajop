@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1d2b5a">
+  <meta name="description" content="Pembaca telegram WAM, WAD, dan JOP serta simulasi tukar rangkaian KRL di Stasiun Jakarta Kota.">
+  <title>Pembaca JOP & Tukar Rangkaian · JAKK</title>
+  <link rel="icon" type="image/png" href="favicon-kai.png">
+  <link rel="apple-touch-icon" href="favicon-kai.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="logo-kai.png" alt="Logo KAI" class="logo">
+      <div>
+        <div class="sub">Stasiun Jakarta Kota</div>
+        <h1>Pembaca JOP &amp; Tukar Rangkaian</h1>
+      </div>
+    </div>
+    <label class="sta">Stasiun
+      <input id="sta" value="JAKK" maxlength="5" autocomplete="off" spellcheck="false" aria-label="Kode stasiun">
+    </label>
+  </header>
+
+  <main class="wrap">
+    <nav class="modes" role="tablist" aria-label="Pilih opsi">
+      <button class="mode" role="tab" data-tab="jop" type="button"><span class="mno">1</span><span><b>Pembaca JOP</b><small>WAM / WAD / JOP → ringkasan KA datang &amp; berangkat stasiun</small></span></button>
+      <button class="mode" role="tab" data-tab="tukar" type="button"><span class="mno">2</span><span><b>Simulasi Tukar Rangkaian</b><small>KA datang X → berangkat Y, jam GAPEKA 2026 &amp; jalur VII–XI</small></span></button>
+    </nav>
+
+    <section class="card input">
+      <div class="card-head">
+        <h2><span class="num">1</span> <span id="inTitle">Tempel teks telegram</span></h2>
+        <div class="tools">
+          <label class="btn ghost file">Buka file .txt<input type="file" id="file" accept=".txt,text/plain" hidden></label>
+          <button class="btn ghost" id="bContoh" type="button">Isi contoh</button>
+          <button class="btn ghost" id="bHapus" type="button">Bersihkan</button>
+        </div>
+      </div>
+      <textarea id="raw" spellcheck="false" placeholder="Tempel teks WAM / WAD / JOP atau surat tukar rangkaian di sini (Ctrl+V). Ringkasan untuk stasiun langsung muncul di bawah."></textarea>
+      <p class="hint">Teks dibaca di perangkat ini saja, tidak dikirim ke mana pun.</p>
+    </section>
+
+    <section class="card out" id="out" hidden>
+      <div class="card-head">
+        <h2><span class="num">2</span> Ringkasan untuk <span id="staLabel">JAKK</span></h2>
+        <div class="tools">
+          <button class="btn primary" id="bSalin" type="button">Salin ringkasan</button>
+          <button class="btn ghost" id="bSimpan" type="button">Simpan ke riwayat</button>
+        </div>
+      </div>
+
+      <div class="meta" id="meta"></div>
+      <div id="tabel"></div>
+      <div class="extra" id="extra"></div>
+
+      <details class="wa">
+        <summary>Lihat teks ringkasan (siap kirim WA)</summary>
+        <pre id="waText"></pre>
+      </details>
+    </section>
+
+    <section class="card empty" id="kosong" hidden>
+      <p id="kosongMsg"></p>
+    </section>
+
+    <section class="card hist">
+      <div class="card-head">
+        <h2>Riwayat</h2>
+        <small id="histInfo"></small>
+      </div>
+      <div id="hist"></div>
+    </section>
+
+    <p class="foot">Mengenali tabel perjalanan "KA … Relasi … / Sta Datang Berangkat", daftar KA per tanggal, rangkaian, puncak kecepatan, dan butir perintah yang menyebut stasiun. Selalu cocokkan dengan telegram aslinya.</p>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="data-krl.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
