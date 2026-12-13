@@ -10,8 +10,9 @@
   --tinta: #13232f;
   --pudar: #5d7183;
   --garis: #d3dde4;
-  --hijau: #22a06b;      /* semboyan aman → datang */
-  --kuning: #f2b630;     /* semboyan hati-hati → berangkat */
+  --hijau: #22b573;      /* berangkat */
+  --merah: #e5484d;      /* datang */
+  --kuning: #f2b630;     /* tombol utama & tanggal */
   --biru-ls: #7cc4f2;    /* langsung */
   --font: "Barlow", "Segoe UI", Roboto, Arial, sans-serif;
   --angka: "Barlow Condensed", "Arial Narrow", "Segoe UI", sans-serif;
@@ -119,8 +120,8 @@ table.simple td.r i { font-style: normal; color: #6fa3c6; padding: 0 2px; }
 /* status gerak: lampu semboyan */
 .g { display: inline-flex; align-items: center; gap: 8px; font: 700 16px/1 var(--angka); letter-spacing: .6px; white-space: nowrap; }
 .lamp { width: 11px; height: 11px; border-radius: 50%; flex: none; }
-.g.dat { color: #7fe0b0; } .g.dat .lamp { background: var(--hijau); box-shadow: 0 0 0 3px rgba(34, 160, 107, .25), 0 0 10px var(--hijau); }
-.g.ber { color: #ffd77a; } .g.ber .lamp { background: var(--kuning); box-shadow: 0 0 0 3px rgba(242, 182, 48, .25), 0 0 10px var(--kuning); }
+.g.dat { color: #ff9a9d; } .g.dat .lamp { background: var(--merah); box-shadow: 0 0 0 3px rgba(229, 72, 77, .25), 0 0 10px var(--merah); }
+.g.ber { color: #7ee6b0; } .g.ber .lamp { background: var(--hijau); box-shadow: 0 0 0 3px rgba(34, 181, 115, .25), 0 0 10px var(--hijau); }
 .g.ls { color: var(--biru-ls); } .g.ls .lamp { background: var(--biru-ls); }
 
 /* catatan */
@@ -145,8 +146,8 @@ table.main tr:last-child td { border-bottom: 0; }
 .jam { display: inline-flex; flex-direction: column; gap: 4px; }
 .jam small { font: 700 12px/1 var(--angka); letter-spacing: .8px; display: flex; align-items: center; gap: 6px; }
 .jam small::before { content: ""; width: 8px; height: 8px; border-radius: 50%; }
-.jam.dat small { color: #7fe0b0; } .jam.dat small::before { background: var(--hijau); }
-.jam.ber small { color: #ffd77a; } .jam.ber small::before { background: var(--kuning); }
+.jam.dat small { color: #ff9a9d; } .jam.dat small::before { background: var(--merah); }
+.jam.ber small { color: #7ee6b0; } .jam.ber small::before { background: var(--hijau); }
 .jam.none { font-size: 13px; color: #9fc0d6; }
 td.arrow { text-align: center; color: #6fa3c6; font-size: 22px; white-space: nowrap; }
 .tunggu { display: block; font: 600 15px/1.2 var(--angka); color: #d6e7f2; }
@@ -224,5 +225,42 @@ body.tab-tukar .sta { visibility: hidden; }
 @media (max-width: 640px) {
   .rm { display: block; margin-top: 3px; font: 600 15px/1 var(--angka); color: #9fc0d6; letter-spacing: .4px; }
   .lbl { display: block; margin-bottom: 4px; font: 700 12px/1 var(--angka); letter-spacing: .6px; }
-  .lbl.dat { color: #7fe0b0; } .lbl.ber { color: #ffd77a; }
+  .lbl.dat { color: #ff9a9d; } .lbl.ber { color: #7ee6b0; }
+}
+
+/* ---------- jam: satu blok bersih (revisi) ---------- */
+.clock {
+  display: inline-block; min-width: 86px; text-align: center;
+  padding: 6px 12px 5px; border-radius: 8px;
+  background: #082638; color: #fff; border-left: 5px solid #3d7aa3;
+  font: 700 30px/1 var(--angka); letter-spacing: 1.5px; font-variant-numeric: tabular-nums;
+}
+.clock.dat { border-left-color: var(--merah); color: #ffd9da; }
+.clock.ber { border-left-color: var(--hijau); color: #d6f7e6; }
+.clock.ls { border-left-color: var(--biru-ls); }
+
+/* tukar: jam + nomor KA berdampingan, kolom rapat */
+table.tukar { width: auto; }
+table.tukar td { padding: 14px 14px 14px 0; }
+table.tukar th { padding-left: 0; }
+.slot { display: inline-flex; align-items: center; gap: 12px; }
+.slot .kano { margin: 0; font: 700 24px/1 var(--angka); letter-spacing: .3px; color: #fff; }
+td.arrow { width: 90px; }
+.arr { display: block; font-size: 30px; line-height: .8; color: #6fa3c6; }
+.tunggu { font: 600 14px/1.2 var(--angka); color: #9fc0d6; }
+table.tukar td:last-child { padding-left: 18px; }
+
+@media (max-width: 640px) {
+  .clock { min-width: 70px; font-size: 24px; padding: 5px 9px 4px; }
+  table.simple td.j { padding-right: 4px; }
+  table.tukar { width: 100%; }
+  .slot { gap: 8px; }
+  .slot .kano { font-size: 19px; }
+  table.tukar td { padding: 0; }
+  table.tukar td:last-child { padding-left: 0; }
+}
+@media (max-width: 640px) {
+  table.tukar tr { grid-template-columns: 1fr; gap: 8px; }
+  table.tukar td.jamcell { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
+  table.tukar td.jamcell .lbl { width: 70px; margin: 0; flex: none; }
 }

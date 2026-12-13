@@ -386,7 +386,7 @@
 
   const m = (label, isi, wide) => isi ? `<div class="m${wide ? " wide" : ""}"><b>${label}</b><span>${isi}</span></div>` : "";
   // jam ditulis per digit seperti papan informasi stasiun
-  const tiles = (j) => `<span class="tiles" aria-label="${esc(j)}">${[...String(j)].map((c) => c === ":" ? '<b class="colon">:</b>' : `<b>${esc(c)}</b>`).join("")}</span>`;
+  const tiles = (j, kind = "") => `<span class="clock ${kind}">${esc(j)}</span>`;
   function jamHtml(kind, j, label) {
     if (!j) return "";
     return `<span class="jam ${kind}"><small>${esc(label)}</small>${tiles(j)}</span>`;
@@ -405,7 +405,7 @@
         html += `<h3 class="tgl">${esc(tgl || "Tanggal tidak tercantum")}</h3><table class="simple"><thead><tr><th>Jam</th><th>Nomor KA / KLB</th><th>Relasi</th><th>Keterangan</th></tr></thead><tbody>`;
       }
       const kelas = r.gerak === "DATANG" ? "dat" : r.gerak === "BERANGKAT" ? "ber" : "ls";
-      html += `<tr><td class="j">${tiles(r.jam || "--:--")}</td><td class="n">${esc(r.id)}<span class="rm">${esc(r.relasi).replace("–", " › ")}</span></td><td class="r">${esc(r.relasi).replace("–", " <i>›</i> ")}</td><td><span class="g ${kelas}"><span class="lamp"></span>${esc(r.gerak)} ${esc(S)}</span></td></tr>`;
+      html += `<tr><td class="j">${tiles(r.jam || "--:--", kelas)}</td><td class="n">${esc(r.id)}<span class="rm">${esc(r.relasi).replace("–", " › ")}</span></td><td class="r">${esc(r.relasi).replace("–", " <i>›</i> ")}</td><td><span class="g ${kelas}"><span class="lamp"></span>${esc(r.gerak)} ${esc(S)}</span></td></tr>`;
     });
     if (rows.length) html += "</tbody></table>";
     else html = `<p class="hint">Tidak ada KA yang datang atau berangkat ${esc(S)}.</p>`;
@@ -426,9 +426,9 @@
     h.tukar.forEach((t, i) => {
       const tunggu = t.tunggu === null ? "" : t.tunggu < 0 ? `<span class="tunggu bad">berangkat sebelum datang!</span>` : `<span class="tunggu">${t.tunggu} menit</span>`;
       html += `<tr>
-        <td class="jamcell"><b class="kano"><small class="lbl dat">Datang</small>KA ${esc(t.kaDatang)}</b>${t.jamDatang ? tiles(t.jamDatang) : '<span class="jam none">jam tidak ada di data</span>'}</td>
-        <td class="arrow">›${tunggu}</td>
-        <td class="jamcell"><b class="kano"><small class="lbl ber">Berangkat</small>KA ${esc(t.kaBerangkat)}</b>${t.jamBerangkat ? tiles(t.jamBerangkat) : '<span class="jam none">jam tidak ada di data</span>'}</td>
+        <td class="jamcell"><small class="lbl dat">Datang</small><span class="slot">${t.jamDatang ? tiles(t.jamDatang, "dat") : '<span class="jam none">--:--</span>'}<b class="kano">KA ${esc(t.kaDatang)}</b></span></td>
+        <td class="arrow"><span class="arr">›</span>${tunggu}</td>
+        <td class="jamcell"><small class="lbl ber">Berangkat</small><span class="slot">${t.jamBerangkat ? tiles(t.jamBerangkat, "ber") : '<span class="jam none">--:--</span>'}<b class="kano">KA ${esc(t.kaBerangkat)}</b></span></td>
         <td>${pil(i, t.jalur)}</td></tr>`;
     });
     html += "</tbody></table></div>";
